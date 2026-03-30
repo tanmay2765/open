@@ -1,0 +1,25 @@
+name: openenv-customer-support
+description: Customer support simulation environment for evaluating AI agents
+version: 1.0
+
+entrypoint: app.env:SupportEnv
+
+observation_space:
+  ticket_id: string
+  customer_query: string
+  conversation_history: list
+  status: string
+  priority: string
+
+action_space:
+  action_type: string
+  message: string
+
+reward:
+  type: float
+  range: [-1, 1]
+
+tasks:
+  - easy
+  - medium
+  - hard
