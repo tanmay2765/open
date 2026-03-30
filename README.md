@@ -1,3 +1,13 @@
+---
+title: OpenENV RL Project
+emoji: 🤖
+colorFrom: blue
+colorTo: purple
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # OpenEnv Customer Support Environment
 
 ## 🚀 Overview
