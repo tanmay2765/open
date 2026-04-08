@@ -1,6 +1,8 @@
 import os
+import json
 from openai import OpenAI
 from app.env import SupportEnv
+from app.tasks import TASKS
 
 # ==============================
 # REQUIRED ENV VARIABLES
@@ -21,7 +23,7 @@ client = OpenAI(
 # CONFIG
 # ==============================
 MAX_STEPS = 5
-TEMPERATURE = 0.3
+TEMPERATURE = 0.0
 
 SYSTEM_PROMPT = """
 You are a highly skilled customer support agent.
@@ -70,13 +72,19 @@ We will investigate this and resolve it, including refund if applicable.
 # ==============================
 # RUN ONE TASK (EPISODE)
 # ==============================
-def run_episode(env):
-    state = env.reset()
-    total_score = 0
+def run_episode(env, task):
+    # Force a specific task for deterministic evaluation
+    env.current_task = task
+    env.history = []
+    env.done = False
+    env.steps = 0
+    state = env.state()
+
+    best_task_score = 0.0
     done = False
     steps = 0
 
-    print("\n🧾 Task:", state.customer_query)
+    print(f"[START] Task: {task['id']} | Query: {task['query']}")
 
     while not done and steps < MAX_STEPS:
         message = generate_response(
@@ -90,19 +98,15 @@ def run_episode(env):
         }
 
         state, reward, done, info = env.step(action)
+        task_score = info.get("task_score", 0)
+        best_task_score = max(best_task_score, task_score)
 
-        print("\n🤖 Response:", message)
-        print("🏆 Reward:", round(reward.score, 3))
-        print("📊 Task Score:", round(info.get("task_score", 0), 3))
+        print(f"[STEP] step={steps+1} | action={json.dumps(action)} | reward={round(reward.score, 3)} | task_score={round(task_score, 3)} | done={done}")
 
-        total_score += reward.score
         steps += 1
 
-        # 🔥 SIMPLE LEARNING / ADAPTATION
-        if reward.score < 0.7:
-            print("🔁 Low score → retrying with improved context")
-
-    return total_score
+    print(f"[END] Task: {task['id']} | Best Task Score: {round(best_task_score, 3)} | Steps: {steps}")
+    return best_task_score
 
 
 # ==============================
@@ -112,19 +116,22 @@ def main():
     env = SupportEnv()
     scores = []
 
-    for i in range(3):  # 3 tasks
-        print(f"\n========== Episode {i+1} ==========")
-        score = run_episode(env)
-        scores.append(score)
+    for i, task in enumerate(TASKS):
+        print(f"\n{'='*50}")
+        print(f"Episode {i+1}/{len(TASKS)}")
+        print(f"{'='*50}")
+        score = run_episode(env, task)
+        scores.append({"task_id": task["id"], "score": round(score, 3)})
 
-    print("\n📊 FINAL RESULTS")
-    print("-" * 40)
+    print(f"\n{'='*50}")
+    print("FINAL RESULTS")
+    print(f"{'='*50}")
 
-    for i, s in enumerate(scores):
-        print(f"Episode {i+1}: {round(s, 2)}")
+    for result in scores:
+        print(f"  {result['task_id']}: {result['score']}")
 
-    avg = sum(scores) / len(scores)
-    print("\n🔥 Average Score:", round(avg, 2))
+    avg = sum(r["score"] for r in scores) / len(scores)
+    print(f"\n  Average Score: {round(avg, 3)}")
 
 
 if __name__ == "__main__":
